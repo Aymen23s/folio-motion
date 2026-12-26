@@ -38,3 +38,7 @@ See the [integration guide](references/integration.md) for the full deck and [de
 Run `node --test tests/motion.test.mjs` with Node.js 20 or newer. Check keyboard navigation, reduced motion and mobile playback in your host app.
 
 [MIT license](LICENSE) · [Aimen Chebini](https://aimenxyz.vercel.app/)
+
+## Interactive preview (preview branch only)
+
+The demo includes five interactive sections in English and French. All illustrations and three silent five-second MP4 loops are original sample work. It does not collect data, call an API, or change the existing component library’s normal use. Run locally with Node 22+ using `npm ci --ignore-scripts`, then `npm run dev`. Test with `npm test` and build with `npm run build`. The Vercel target is a static Vite preview. No environment variables are required.

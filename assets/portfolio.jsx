@@ -39,8 +39,9 @@ function Film({clip, enabled, sound=false, progress, videoRef, preview=false}) {
   const [blocked,setBlocked]=useState(false);
   useEffect(()=>{
     const video=ref.current;
+    if(!video)return;
     function update(){
-      video.muted=!sound;
+      video.muted=!sound||!!clip.silent;
       if (!enabled || document.hidden) video.muted=true;
       if(enabled && !stop && !document.hidden){
         video.play().then(()=>setBlocked(false)).catch(e=>{if(e.name!=='AbortError') setBlocked(true)});
@@ -48,9 +49,9 @@ function Film({clip, enabled, sound=false, progress, videoRef, preview=false}) {
     }
     update(); document.addEventListener('visibilitychange',update);
     return ()=>{document.removeEventListener('visibilitychange',update); video.pause(); video.muted=true};
-  },[enabled,stop,sound,clip.src,ref]);
+  },[enabled,stop,sound,clip.src,clip.silent,ref]);
   return <video ref={ref} src={clip.src} poster={clip.poster} aria-label={clip.title}
-    playsInline loop={preview} muted={!sound} controls={!preview && enabled && (blocked||stop)}
+    playsInline loop={preview||!!clip.loop} muted={!sound||!!clip.silent} controls={!preview && enabled && (blocked||stop)}
     onClick={e=>{if(enabled && !preview && !e.currentTarget.controls)clip.onToggle?.()}}
     preload={enabled?'metadata':'none'} onTimeUpdate={e=>{const v=e.currentTarget; if(progress) progress(v.currentTime/v.duration||0)}}>
     {clip.captions && <track default kind="captions" src={clip.captions} srcLang={clip.lang}/>}
@@ -77,13 +78,15 @@ export function Collage({portrait,alt,badge,clips=[]}) {
 export function Reels({clips,labels={}}) {
   const stop=React.useContext(Motion);
   const root=useRef(null), video=useRef(null), start=useRef(null), dragged=useRef(false);
-  const [index,setIndex]=useState(0), [sound,setSound]=useState(false), [progress,setProgress]=useState(0);
+  const [index,setIndex]=useState(0), [sound,setSound]=useState(false), [progress,setProgress]=useState(0), [playing,setPlaying]=useState(false);
   const visible=useVisible(root);
   const current=step(index,0,clips.length);
   const selected=clips[current];
   useEffect(()=>{ if(!visible)setSound(false) },[visible]);
   function select(i){setIndex(i);setSound(false);setProgress(0)}
   function move(d){select(step(current,d,clips.length))}
+  function togglePlay(){ const el=video.current; if(!el)return; if(el.paused)el.play().catch(()=>{el.controls=true});else el.pause(); }
+  useEffect(()=>{const el=video.current;if(!el)return;const sync=()=>setPlaying(!el.paused);sync();el.addEventListener('play',sync);el.addEventListener('pause',sync);return()=>{el.removeEventListener('play',sync);el.removeEventListener('pause',sync)}},[current,visible,stop]);
   return <div className="zp-reels" ref={root} tabIndex={0} role="region" aria-label={labels.gallery||'Videos'}
     onKeyDown={e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){
       e.preventDefault(); move((e.key==='ArrowRight'?1:-1)*(getComputedStyle(root.current).direction==='rtl'?-1:1));
@@ -102,11 +105,11 @@ export function Reels({clips,labels={}}) {
         if(Math.abs(d)>2)return null;
         return <div className="zp-frame" data-wide={!!wide} data-focus={focus} key={clip.src}
           style={{...depth(d),insetInlineStart:'calc(50% + '+d+' * '+(selected.wide?'var(--wide-space)':'var(--space)')+')'}}>
-          <Film clip={{...clip,onToggle:()=>setSound(s=>!s)}} enabled={focus&&visible} sound={focus&&visible&&sound}
+          <Film clip={{...clip,onToggle:()=>clip.silent?togglePlay():setSound(s=>!s)}} enabled={focus&&visible} sound={focus&&visible&&sound}
             videoRef={focus?video:undefined} progress={focus?setProgress:undefined}/>
           <span>{clip.title}</span><small>{clip.duration}</small>
           {focus ? <>
-            <button hidden={stop} className="zp-sound" aria-label={sound?labels.mute||'Mute':labels.unmute||'Enable sound'} onClick={()=>setSound(!sound)}>{sound?'🔊':'🔇'}</button>
+            {clip.silent?<button hidden={stop} className="demo-play" aria-label={labels.play||'Play or pause clip'} aria-pressed={playing} onClick={togglePlay}>{playing?'Ⅱ':'▶'}</button>:<button hidden={stop} className="zp-sound" aria-label={sound?labels.mute||'Mute':labels.unmute||'Enable sound'} onClick={()=>setSound(!sound)}>{sound?'🔊':'🔇'}</button>}
             {wide&&<button className="zp-full" aria-label={labels.full||'Full screen'} onClick={()=>{
               const el=video.current;
               if(el?.requestFullscreen)el.requestFullscreen().catch(()=>{el.controls=true});
@@ -119,7 +122,7 @@ export function Reels({clips,labels={}}) {
       })}
     </div>
     {selected&&<div key={selected.src} className="zp-caption" aria-live="polite"><h3>{selected.title}</h3>{selected.description}</div>}
-    <div className="zp-dots">{clips.map((c,i)=><button key={c.src} onClick={()=>select(i)} aria-current={i===current?'true':undefined} aria-label={c.title}/>)}</div>
+    <div className="zp-dots">{labels.previous&&<button className="zp-arrow" aria-label={labels.previous} disabled={current===0} onClick={()=>move(-1)}>‹</button>}{clips.map((c,i)=><button key={c.src} onClick={()=>select(i)} aria-current={i===current?'true':undefined} aria-label={c.title}/>) }{labels.next&&<button className="zp-arrow" aria-label={labels.next} disabled={current===clips.length-1} onClick={()=>move(1)}>›</button>}</div>
   </div>;
 }
 export function Compare({before,after,label,raw='Raw',edited='Edited',ratio='16/9'}) {
