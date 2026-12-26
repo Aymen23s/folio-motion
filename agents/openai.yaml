@@ -1,0 +1,14 @@
+interface:
+  display_name: Folio Motion
+  short_description: Build layered portfolios with animated media and project cards
+  default_prompt: Use $folio-motion to make a responsive portfolio preview using
+    my own projects and media.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
